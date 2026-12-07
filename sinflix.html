@@ -19,7 +19,7 @@
       z-index: 1;
     }
 
-    #msg {
+    #loaf {
       position: absolute;
       z-index: 2;
       color: #fff;
@@ -32,121 +32,130 @@
       text-shadow: 0 0 12px rgba(190, 120, 255, 0.8);
     }
 
-    #msg:active {
+    #loaf:active {
       cursor: grabbing;
     }
   </style>
 </head>
 <body>
-  <canvas id="bg"></canvas>
-  <div id="msg">come back later, maybe</div>
+  <canvas id="oven"></canvas>
+  <div id="loaf">come back later, maybe</div>
 
   <script>
-    const canvas = document.getElementById('bg');
-    const ctx = canvas.getContext('2d');
-    const msg = document.getElementById('msg');
+    const oven = document.getElementById('oven');
+    const glaze = oven.getContext('2d');
+    const loaf = document.getElementById('loaf');
 
-    let w = canvas.width = window.innerWidth;
-    let h = canvas.height = window.innerHeight;
+    let panwidth = oven.width = window.innerWidth;
+    let panheight = oven.height = window.innerHeight;
 
-    let mx = 0;
-    let my = 0;
+    let whiskx = 0;
+    let whisky = 0;
 
-    const stars = Array.from({ length: 180 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
+    const crumbs = Array.from({ length: 180 }, () => ({
+      x: Math.random() * panwidth,
+      y: Math.random() * panheight,
       size: Math.random() * 2 + 0.5,
       depth: Math.random() * 0.05 + 0.01,
       alpha: Math.random() * 0.7 + 0.3
     }));
 
     window.addEventListener('resize', () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
+      panwidth = oven.width = window.innerWidth;
+      panheight = oven.height = window.innerHeight;
     });
 
-    window.addEventListener('mousemove', e => {
-      mx = (e.clientX - w / 2);
-      my = (e.clientY - h / 2);
+    window.addEventListener('mousemove', batter => {
+      whiskx = batter.clientX - panwidth / 2;
+      whisky = batter.clientY - panheight / 2;
     });
 
-    let x = w / 2 - 150;
-    let y = h / 2 - 20;
-    let vx = 2.5;
-    let vy = 2;
-    let dragging = false;
-    let ox = 0;
-    let oy = 0;
-    let lx = 0;
-    let ly = 0;
+    const crust = loaf.getBoundingClientRect();
+    let doughx = (panwidth - crust.width) / 2;
+    let doughy = (panheight - crust.height) / 2;
+    let yeastx = 0;
+    let yeasty = 0;
+    let friction = 0.985;
+    let kneading = false;
+    let offsetx = 0;
+    let offsety = 0;
+    let lastx = 0;
+    let lasty = 0;
 
-    msg.addEventListener('mousedown', e => {
-      dragging = true;
-      ox = e.clientX - x;
-      oy = e.clientY - y;
-      lx = e.clientX;
-      ly = e.clientY;
+    loaf.addEventListener('mousedown', batter => {
+      kneading = true;
+      yeastx = 0;
+      yeasty = 0;
+      offsetx = batter.clientX - doughx;
+      offsety = batter.clientY - doughy;
+      lastx = batter.clientX;
+      lasty = batter.clientY;
     });
 
-    window.addEventListener('mousemove', e => {
-      if (!dragging) return;
-      x = e.clientX - ox;
-      y = e.clientY - oy;
-      vx = (e.clientX - lx) * 0.5;
-      vy = (e.clientY - ly) * 0.5;
-      lx = e.clientX;
-      ly = e.clientY;
+    window.addEventListener('mousemove', batter => {
+      if (!kneading) return;
+      doughx = batter.clientX - offsetx;
+      doughy = batter.clientY - offsety;
+      yeastx = (batter.clientX - lastx) * 0.5;
+      yeasty = (batter.clientY - lasty) * 0.5;
+      lastx = batter.clientX;
+      lasty = batter.clientY;
     });
 
     window.addEventListener('mouseup', () => {
-      dragging = false;
+      kneading = false;
     });
 
-    function loop() {
-      ctx.clearRect(0, 0, w, h);
+    function bake() {
+      glaze.clearRect(0, 0, panwidth, panheight);
 
-      for (const s of stars) {
-        let sx = (s.x - mx * s.depth) % w;
-        let sy = (s.y - my * s.depth) % h;
-        if (sx < 0) sx += w;
-        if (sy < 0) sy += h;
+      for (const crumb of crumbs) {
+        let sx = (crumb.x - whiskx * crumb.depth) % panwidth;
+        let sy = (crumb.y - whisky * crumb.depth) % panheight;
+        if (sx < 0) sx += panwidth;
+        if (sy < 0) sy += panheight;
 
-        ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
-        ctx.fill();
+        glaze.fillStyle = `rgba(255, 255, 255, ${crumb.alpha})`;
+        glaze.beginPath();
+        glaze.arc(sx, sy, crumb.size, 0, Math.PI * 2);
+        glaze.fill();
       }
 
-      const rect = msg.getBoundingClientRect();
+      const slice = loaf.getBoundingClientRect();
 
-      if (!dragging) {
-        x += vx;
-        y += vy;
+      if (!kneading) {
+        doughx += yeastx;
+        doughy += yeasty;
+        yeastx *= friction;
+        yeasty *= friction;
+
+        if (Math.abs(yeastx) < 0.05) yeastx = 0;
+        if (Math.abs(yeasty) < 0.05) yeasty = 0;
       }
 
-      if (x <= 0) {
-        x = 0;
-        vx = Math.abs(vx);
-      } else if (x + rect.width >= w) {
-        x = w - rect.width;
-        vx = -Math.abs(vx);
+      if (doughx <= 0) {
+        doughx = 0;
+        yeastx = Math.abs(yeastx);
+      } else if (doughx + slice.width >= panwidth) {
+        doughx = panwidth - slice.width;
+        yeastx = -Math.abs(yeastx);
       }
 
-      if (y <= 0) {
-        y = 0;
-        vy = Math.abs(vy);
-      } else if (y + rect.height >= h) {
-        y = h - rect.height;
-        vy = -Math.abs(vy);
+      if (doughy <= 0) {
+        doughy = 0;
+        yeasty = Math.abs(yeasty);
+      } else if (doughy + slice.height >= panheight) {
+        doughy = panheight - slice.height;
+        yeasty = -Math.abs(yeasty);
       }
 
-      msg.style.left = x + 'px';
-      msg.style.top = y + 'px';
+      loaf.style.left = doughx + 'px';
+      loaf.style.top = doughy + 'px';
 
-      requestAnimationFrame(loop);
+      requestAnimationFrame(bake);
     }
 
-    loop();
+    bake();
   </script>
 </body>
 </html>
